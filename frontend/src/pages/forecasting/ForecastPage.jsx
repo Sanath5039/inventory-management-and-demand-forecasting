@@ -29,6 +29,7 @@ const MODEL_PREFERENCES = [
   { label: 'Average of All Models (Equal Ensemble)', value: 'average' },
   { label: 'Hybrid Model (Stat + ML Weighted)', value: 'hybrid' },
   { label: 'Ridge Regression (Lag + Seasonal + Trend)', value: 'ridge' },
+  { label: 'Gradient Boosted Trees (Non-Linear ML)', value: 'gradient_boosting' },
   { label: 'Holt-Winters (Trend + Seasonality)', value: 'holt_winters' },
   { label: 'Exponential Smoothing', value: 'exponential_smoothing' },
   { label: 'Moving Average', value: 'moving_average' },

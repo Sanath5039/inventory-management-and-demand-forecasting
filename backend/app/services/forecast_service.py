@@ -16,6 +16,7 @@ from app.ml.models.moving_average import MovingAverageForecaster
 from app.ml.models.exponential_smoothing import ExponentialSmoothingForecaster
 from app.ml.models.holt_winters import HoltWintersTrendSeasonalForecaster
 from app.ml.models.ridge_regression import RidgeDemandForecaster
+from app.ml.models.gradient_boosting import GradientBoostingDemandForecaster
 from app.schemas.forecast import (
     BatchForecastItem,
     BatchForecastResponse,
@@ -396,7 +397,7 @@ class ForecastService:
 
         # For pure statistical baselines (Naive / Moving Average / SES) that don't take X_future natively,
         # modulate by explicit user scenario factors if provided
-        if not isinstance(active_model, (RidgeDemandForecaster, HoltWintersTrendSeasonalForecaster)) and applied_scenario:
+        if not isinstance(active_model, (RidgeDemandForecaster, HoltWintersTrendSeasonalForecaster, GradientBoostingDemandForecaster)) and applied_scenario:
             if not hasattr(active_model, "models"):  # not ensemble (ensemble already delegates X_future to submodels)
                 for i in range(len(raw_preds)):
                     f_row = future_exog_df.iloc[i]

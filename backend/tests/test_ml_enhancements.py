@@ -119,7 +119,7 @@ def test_holt_winters_and_three_selection_strategies():
             include_holt_winters=True,
         )
         assert res["selection_strategy"] == strat
-        assert len(res["comparison_table"]) == 7  # 5 base models + Average + Hybrid
+        assert len(res["comparison_table"]) == 8  # 6 base models (incl. GBRT) + Average + Hybrid
         assert res.get("auto_decision_reason")
         selected = [c for c in res["comparison_table"] if c["is_selected"]]
         assert len(selected) == 1
@@ -129,7 +129,7 @@ def test_holt_winters_and_three_selection_strategies():
             assert selected[0]["mae"] == min_mae
         elif strat == "average":
             assert "Average of All Models" in res["champion_model_name"]
-            assert len(res["model_weights"]) == 5
+            assert len(res["model_weights"]) == 6
         elif strat == "hybrid":
             assert "Hybrid Model" in res["champion_model_name"]
             assert abs(sum(res["model_weights"].values()) - 1.0) < 0.02

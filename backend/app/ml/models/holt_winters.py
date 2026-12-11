@@ -23,8 +23,19 @@ class HoltWintersTrendSeasonalForecaster(BaseForecaster):
         self.trend: float = 0.0
         self.seasonals: np.ndarray = np.zeros(self.season_length, dtype=float)
         self.last_index: int = 0
+        self.baseline_s_mult: float = 1.0
+        self.baseline_t_mult: float = 1.0
 
     def fit(self, y: pd.Series, X: Optional[pd.DataFrame] = None) -> "HoltWintersTrendSeasonalForecaster":
+        if X is not None and not X.empty:
+            if "seasonality_index" in X.columns:
+                self.baseline_s_mult = float(X["seasonality_index"].tail(7).mean() or 1.0)
+            if "trend_factor" in X.columns:
+                self.baseline_t_mult = float(X["trend_factor"].tail(7).mean() or 1.0)
+        else:
+            self.baseline_s_mult = 1.0
+            self.baseline_t_mult = 1.0
+
         y_clean = y.dropna().values.astype(float)
         n = len(y_clean)
         if n == 0:
@@ -36,7 +47,6 @@ class HoltWintersTrendSeasonalForecaster(BaseForecaster):
             return self
 
         if n < self.season_length + 2:
-            # Linear trend + mean fallback for short series
             self.level = float(np.mean(y_clean))
             if n >= 2:
                 self.trend = float((y_clean[-1] - y_clean[0]) / max(1, n - 1)) * 0.3
@@ -48,7 +58,6 @@ class HoltWintersTrendSeasonalForecaster(BaseForecaster):
             return self
 
         m = self.season_length
-        # Initialize level, trend, and seasonal components
         init_level = float(np.mean(y_clean[:m]))
         init_trend = float((np.mean(y_clean[m : min(2 * m, n)]) - init_level) / m) if n >= 2 * m else 0.0
         seasonals = np.array([y_clean[i] - init_level for i in range(m)], dtype=float)
@@ -65,8 +74,8 @@ class HoltWintersTrendSeasonalForecaster(BaseForecaster):
             seasonals[s_idx] = self.gamma * (val - level) + (1.0 - self.gamma) * seasonals[s_idx]
 
         self.level = float(level)
-        # Dampen extreme trend to prevent runaway long-horizon explosion
-        self.trend = float(np.clip(trend, -0.25 * max(1.0, abs(level)), 0.25 * max(1.0, abs(level))))
+        # Dampen extreme trend to prevent runaway long-horizon drift
+        self.trend = float(np.clip(trend, -0.05 * max(1.0, abs(level)), 0.05 * max(1.0, abs(level))))
         self.seasonals = seasonals
         self.last_index = n
         self.is_fitted = True
@@ -80,17 +89,19 @@ class HoltWintersTrendSeasonalForecaster(BaseForecaster):
         m = self.season_length
         for h in range(1, horizon + 1):
             s_idx = (self.last_index + h - 1) % m
-            damped_step = sum(0.95 ** k for k in range(1, h + 1))
+            damped_step = sum(0.92 ** k for k in range(1, h + 1))
             base_pred = self.level + self.trend * damped_step + self.seasonals[s_idx]
 
-            # Apply future exogenous seasonality/trend multipliers if explicitly passed
+            # Apply ONLY relative exogenous changes vs historical baseline to avoid double-counting level
             if X_future is not None and not X_future.empty and (h - 1) < len(X_future):
                 row = X_future.iloc[h - 1]
                 s_mult = float(row.get("seasonality_index", 1.0) or 1.0)
                 t_mult = float(row.get("trend_factor", 1.0) or 1.0)
-                promo_boost = 1.15 if int(row.get("is_promotion", 0) or 0) == 1 else 1.0
-                holiday_boost = 1.10 if int(row.get("is_holiday", 0) or 0) == 1 else 1.0
-                base_pred = base_pred * s_mult * t_mult * promo_boost * holiday_boost
+                rel_s = s_mult / max(self.baseline_s_mult, 1e-3)
+                rel_t = t_mult / max(self.baseline_t_mult, 1e-3)
+                promo_boost = 1.10 if int(row.get("is_promotion", 0) or 0) == 1 else 1.0
+                holiday_boost = 1.08 if int(row.get("is_holiday", 0) or 0) == 1 else 1.0
+                base_pred = base_pred * rel_s * rel_t * promo_boost * holiday_boost
 
             preds.append(round(max(0.0, float(base_pred)), 2))
 

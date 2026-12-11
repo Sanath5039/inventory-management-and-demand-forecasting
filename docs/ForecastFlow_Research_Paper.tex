@@ -1,0 +1,223 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+
+\begin{document}
+
+\title{ForecastFlow: An Automated, Leakage-Free Multi-Model Demand Forecasting and Closed-Loop Inventory Replenishment System for Small Retail Enterprises}
+
+\author{\IEEEauthorblockN{[Author Name(s)]}
+\IEEEauthorblockA{\textit{[Department of Computer Science and Engineering]} \\
+\textit{[Institution Name]}\\
+[City, Country] \\
+[email@institution.edu]}}
+
+\maketitle
+
+\begin{abstract}
+Small and medium retail businesses frequently rely on manual stock ledgers or static reorder thresholds, leading to stockouts on fast-moving staples and excess capital locked in slow-moving inventory. Traditional single-model forecasting tools often overlook exogenous retail signals (seasonality, trends, promotions, and holidays), risk temporal data leakage during feature engineering, or require non-technical store owners to manually select machine learning algorithms. This paper presents \textbf{ForecastFlow}, an end-to-end automated demand forecasting and inventory replenishment platform. ForecastFlow integrates: (1) a leakage-free preprocessing pipeline with interquartile-range (IQR) outlier winsorization, continuous calendar imputation, and exogenous parameter fusion; (2) a \textbf{Smart Auto} benchmarking engine evaluating Naive Baseline, Moving Average, Exponential Smoothing, Holt-Winters Trend-Seasonal, L2 Ridge Regression, and non-linear Gradient Boosted Regression Trees (GBRT) alongside an Equal Average Ensemble and an Inverse-$\text{MAE}^2$ Hybrid (Statistical + ML) model over strict chronological splits; (3) a transparent replenishment formula mapping predicted demand and validation RMSE to dynamic safety stock, reorder points, and one-click purchase orders; and (4) an automated periodic retraining scheduler supporting monthly, quarterly, half-yearly, and yearly cadences. Multi-seed evaluations across a live MongoDB retail catalog, 20 controlled 180-day series (5 seeds $\times$ 4 demand regimes), and 60-day rolling inventory simulations demonstrate that Smart Auto achieves a mean MAE of \textbf{1.523 $\pm$ 0.303} (vs.\ \textbf{3.795 $\pm$ 1.376} for Baseline, \textbf{1.768 $\pm$ 0.396} for GBRT, and \textbf{1.685 $\pm$ 0.347} for Ridge), exogenous parameters cut MAE by \textbf{45.0\%} on promotion-driven items and \textbf{20.4\%} on seasonal staples, and ForecastFlow's ML replenishment policy reduces total lost sales by \textbf{68.6\%} ($246.2 \rightarrow 77.3$ units) compared to static reorder points.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Demand Forecasting, Inventory Replenishment, Time-Series Preprocessing, Data Leakage Prevention, Gradient Boosted Trees, Hybrid Ensemble, AutoML, Retail Analytics
+\end{IEEEkeywords}
+
+\section{Introduction}
+Inventory control directly governs profitability and cash flow for small and medium retail businesses (SMBs). Under-stocking high-velocity products causes immediate revenue loss, whereas over-stocking low-velocity items ties up working capital. Despite widespread point-of-sale digitization, small retailers typically lack automated forecasting systems that connect daily sales streams, seasonal fluctuations, supplier lead times, and restock ordering.
+
+Building practical ML forecasting for small retail presents four challenges: (1) continuous dataset updates with missing non-sale dates and occasional bulk outliers; (2) temporal data leakage if rolling statistics or random train/test shuffling leak future target values $y_t$; (3) heterogeneous demand regimes across SKUs where no single linear, non-linear, or statistical model always wins, making manual algorithm selection impractical for shopkeepers; and (4) translating predictions into concrete replenishment quantities.
+
+ForecastFlow addresses these challenges in a unified full-stack system featuring \textbf{Smart Auto} model selection by default (with optional developer overrides for Best Individual, Average of All Models, and Hybrid Stat+ML modes), exogenous seasonality/trend ingestion, transparent inventory math, and periodic MLOps automation.
+
+\section{Related Work}
+Classical forecasting methods such as Simple Exponential Smoothing (SES) and Holt-Winters triple exponential smoothing \cite{hyndman2021,winters1960} model level, trend, and periodicity effectively, while naive and moving-average baselines remain competitive on sparse intermittent demand \cite{croston1972}. Supervised ML models extend these baselines: L2 Ridge regression controls multicollinearity across lag and exogenous covariates \cite{hoerl1970}, while Gradient Boosted Regression Trees (GBRT) capture non-linear feature interactions \cite{friedman2001}. Large-scale forecasting benchmarks (M4, M5) demonstrate that combining diverse statistical and ML models through averaging or error-weighted ensembles consistently improves robustness \cite{makridakis2020,makridakis2022}. Classical inventory policies couple demand uncertainty over supplier lead time with $Z$-score safety buffers and EOQ sizing \cite{silver2016}. ForecastFlow operationalizes these principles in an automated SMB platform.
+
+\section{System Architecture}
+ForecastFlow comprises three tightly integrated layers, illustrated in Fig.~\ref{fig:architecture}:
+\begin{enumerate}
+    \item \textbf{Async Persistence Layer (MongoDB / Motor):} Manages operational collections (\texttt{products}, \texttt{sales}, \texttt{purchases}, \texttt{stock\_movements}), exogenous signals (\texttt{external\_factors}, \texttt{dataset\_updates}), and ML artifacts (\texttt{forecasts}, \texttt{recommendations}, \texttt{ml\_schedules}, \texttt{ml\_automation\_runs}).
+    \item \textbf{ML \& Automation Engine (Python, FastAPI, Pandas, NumPy):} Executes preprocessing, feature engineering, chronological evaluation, Smart Auto selection, inventory replenishment calculations, and background periodic scheduling.
+    \item \textbf{Interactive Web UI (React 18, Tailwind CSS, Recharts):} Exposes demand forecasts, preprocessing/split/metric transparency views, CSV/factor ingestion, periodic schedule controls, and explainable restock recommendations.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.45cm and 0.35cm,
+    box/.style={rectangle, rounded corners=3pt, draw=blue!55!black, fill=blue!5, text width=7.6cm, align=center, font=\footnotesize, inner sep=5pt, line width=0.6pt},
+    mlbox/.style={rectangle, rounded corners=3pt, draw=teal!60!black, fill=teal!6, text width=7.6cm, align=center, font=\footnotesize, inner sep=5pt, line width=0.6pt},
+    invbox/.style={rectangle, rounded corners=3pt, draw=orange!65!black, fill=orange!6, text width=7.6cm, align=center, font=\footnotesize, inner sep=5pt, line width=0.6pt},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, draw=black!70}
+]
+\node[box] (ingest) {\textbf{1. Data Ingestion \& Exogenous Factors} \\ Live POS Sales, Bulk CSV/JSON Uploads, Seasonality, Trend, Holidays, Promotions};
+\node[mlbox, below=of ingest] (prep) {\textbf{2. Leakage-Free Preprocessing Pipeline} \\ Schema Coercion $\rightarrow$ IQR Cap ($Q_3 + 3\cdot\text{IQR}$) $\rightarrow$ Aggregate $\rightarrow$ Calendar Impute};
+\node[mlbox, below=of prep] (feat) {\textbf{3. Temporal Feature Engineering \& Audit} \\ Shifted ($t{-}1$) Lags, Rolling Stats, Cyclical $\sin/\cos$, Trend Slope, \texttt{verify\_no\_data\_leakage()}};
+\node[mlbox, below=of feat] (eval) {\textbf{4. Chronological Split \& Smart Auto Selection} \\ Naive, MA, SES, Holt-Winters, Ridge, GBRT, Average Ensemble, Hybrid (Stat+ML) $\rightarrow$ Lowest (MAE, RMSE) Winner};
+\node[invbox, below=of eval] (inv) {\textbf{5. Closed-Loop Inventory Formula \& Periodic Scheduler} \\ ROP, Dynamic $95\%$ $Z$-Safety Stock, Net PO Qty $\rightarrow$ Monthly/Quarterly/Half-Yearly/Yearly Auto-Runs};
+
+\draw[arr] (ingest) -- (prep);
+\draw[arr] (prep) -- (feat);
+\draw[arr] (feat) -- (eval);
+\draw[arr] (eval) -- (inv);
+\draw[arr] (inv.east) -- ++(0.35,0) |- node[pos=0.25, right, font=\scriptsize, align=left] {PO Receipt\\Updates Stock} (ingest.east);
+\end{tikzpicture}%
+}
+\caption{ForecastFlow end-to-end closed-loop ML forecasting and inventory replenishment architecture.}
+\label{fig:architecture}
+\end{figure}
+
+\section{Methodology}
+
+\subsection{Dataset Freshness and Exogenous Inputs}
+Sales arrive atomically via REST endpoints or bulk CSV/JSON imports. Before serving cached predictions, \texttt{ForecastService} checks whether any new sale or \texttt{dataset\_updates} entry occurred after \texttt{generated\_timestamp}, automatically invalidating stale caches. Users can supply date- or SKU-level external parameters: \texttt{seasonality\_index}, \texttt{trend\_factor}, \texttt{is\_holiday}, \texttt{is\_promotion}, and \texttt{discount\_pct}.
+
+\subsection{Leakage-Free Preprocessing Pipeline}
+Raw records undergo five deterministic stages: (1) schema validation, UTC-naive date normalization, and removal of null or non-positive quantities; (2) IQR outlier winsorization capping spikes above $Q_3 + 3.0 \times \text{IQR}$ when $N \ge 12$; (3) daily/weekly demand aggregation; (4) continuous calendar reindexing with zero-demand (or optional \texttt{ffill}/\texttt{interpolate}) missing-date imputation; and (5) feature engineering using calendar harmonics ($\sin/\cos$ over periods 7 and 12), normalized time index, strictly shifted ($t-1$) lags ($1, 7, 14$), shifted rolling means/stds ($7, 30$), shifted 7-day trend slope $(y_{t-1}-y_{t-7})/6$, past-only weekday seasonal index, and aligned external parameters. An automated audit (\texttt{verify\_no\_data\_leakage}) verifies zero dependence on $y_t$.
+
+\subsection{Chronological Split and Evaluation Metrics}
+Train/test partitioning uses strict chronological holdout with effective horizon $H_{\text{eff}} = \min(H, \max(1, \lfloor N/3 \rfloor))$, asserting $\max(\text{date}_{\text{train}}) \le \min(\text{date}_{\text{test}})$. Candidate models are evaluated via MAE, RMSE, zero-safe MAPE, bounded sMAPE ($0\%\text{--}200\%$), and $R^2$.
+
+\subsection{Models and Selection Strategies}
+Six base models are trained: Naive Baseline, Moving Average ($W=\min(7, |\text{train}|)$), grid-optimized SES, Holt-Winters Trend-Seasonal ($\alpha=0.35, \beta=0.15, \gamma=0.25, m=7$, applying only relative exogenous changes vs.\ training baseline), L2 Ridge Regression ($\alpha=1.0$), and pure-NumPy Gradient Boosted Regression Trees ($35$ trees, $\eta=0.08$, $\text{depth}=3$). Two ensembles are evaluated alongside them:
+\begin{itemize}
+    \item \textbf{Average of All Models:} $\hat{y}_{\text{avg}, t} = \frac{1}{M}\sum_{m=1}^{M}\hat{y}_{m,t}$.
+    \item \textbf{Hybrid (Stat + ML Weighted):} $\hat{y}_{\text{hyb}, t} = \sum_{m=1}^{M} w_m \hat{y}_{m,t}$, where $w_m \propto b_m / \max(\text{MAE}_m, 0.05)^2$ with $b_m=1.15$ for Ridge, GBRT, and Holt-Winters.
+    \item \textbf{Smart Auto (Default):} Evaluates all six base models, Average Ensemble, and Hybrid Model on the holdout split and selects the lowest $(\text{MAE}, \text{RMSE})$ winner per SKU before refitting on 100\% of historical data.
+\end{itemize}
+
+\subsection{Inventory Management Formula and Automation}
+Given planning window $P = L + R$ (lead time $L$, review horizon $R$), forecast demand $D_P$, safety stock $SS$, dynamic 95\% buffer $SS_{\text{dyn}} = \lceil 1.65 \cdot \sigma_{\text{RMSE}} \cdot \sqrt{L} \rceil$, on-hand stock $I_{\text{on\_hand}}$, and open PO stock $I_{\text{PO}}$, the recommended purchase order quantity is:
+\begin{equation}
+Q_{\text{order}} = \max\left(0,\; \left\lceil (D_P + SS) - (I_{\text{on\_hand}} + I_{\text{PO}}) \right\rceil\right)
+\end{equation}
+with $\text{ROP} = \bar{\hat{d}} L + SS$ and EOQ reference $\lceil \sqrt{2 D_{\text{annual}} S / H} \rceil$. An asynchronous background worker executes the complete pipeline automatically on Monthly (30d), Quarterly (90d), Half-Yearly (180d), and Yearly (365d) schedules.
+
+\section{Experimental Results}
+We evaluated ForecastFlow across three experiments (reproducible via \texttt{run\_paper\_benchmarks.py}, which also accepts external CSVs via \texttt{--csv-path}): (A) 7 active SKUs from the live MongoDB store catalog ($28\text{--}35$ days, $H=7$); (B) a multi-seed 180-day benchmark across 5 random seeds ($\{42, 101, 202, 303, 404\}$) and 4 demand regimes ($20$ total series, \textit{train} $= 166$d, \textit{test} $= 14$d); and (C) a 5-seed 60-day rolling inventory replenishment simulation (days $120\text{--}179$, $L=3$d, $R=7$d).
+
+\begin{table}[htbp]
+\caption{Multi-Seed Benchmark (5 Seeds $\times$ 4 Regimes = 20 Series, $H=14$)}
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model / Strategy} & \textbf{MAE ($\mu\pm\sigma$)} & \textbf{RMSE ($\mu\pm\sigma$)} & \textbf{MAPE} & \textbf{$R^2$} \\
+\midrule
+\textbf{Smart Auto} & \textbf{1.523 $\pm$ 0.303} & \textbf{1.959 $\pm$ 0.387} & 24.2\% & \textbf{0.537} \\
+Ridge Regression & 1.685 $\pm$ 0.347 & 2.012 $\pm$ 0.399 & \textbf{21.4\%} & 0.533 \\
+\textbf{Hybrid (Stat + ML)} & 1.707 $\pm$ 0.379 & 2.080 $\pm$ 0.458 & 23.2\% & \textbf{0.537} \\
+GBRT (Non-Linear) & 1.768 $\pm$ 0.396 & 2.100 $\pm$ 0.392 & 21.7\% & 0.496 \\
+Average Ensemble & 2.268 $\pm$ 0.589 & 2.764 $\pm$ 0.793 & 24.2\% & 0.341 \\
+Holt-Winters & 3.065 $\pm$ 1.171 & 3.898 $\pm$ 1.514 & 29.8\% & -0.283 \\
+Moving Average (7d) & 3.304 $\pm$ 1.112 & 3.976 $\pm$ 1.365 & 32.4\% & -0.088 \\
+Exponential Smooth. & 3.377 $\pm$ 1.156 & 3.968 $\pm$ 1.415 & 30.4\% & -0.070 \\
+Baseline (Last) & 3.795 $\pm$ 1.376 & 4.613 $\pm$ 1.443 & 33.8\% & -0.849 \\
+\bottomrule
+\end{tabular}
+\label{tab:mean_benchmark}
+\end{center}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    width=\columnwidth,
+    height=4.8cm,
+    bar width=9pt,
+    ylabel={Mean MAE ($\downarrow$ Better)},
+    symbolic x coords={Auto,Ridge,Hybrid,GBRT,Avg,HW,MA,SES,Naive},
+    xtick=data,
+    x tick label style={font=\scriptsize, rotate=25, anchor=east},
+    yticklabel style={font=\scriptsize},
+    ylabel style={font=\footnotesize},
+    ymin=0, ymax=4.5,
+    ymajorgrids=true,
+    grid style=dashed,
+    nodes near coords,
+    every node near coord/.append style={font=\tiny, rotate=90, anchor=west},
+    enlarge x limits=0.08,
+]
+\addplot[fill=teal!60!blue!75, draw=blue!60!black] coordinates {
+    (Auto,1.523) (Ridge,1.685) (Hybrid,1.707) (GBRT,1.768) (Avg,2.268) (HW,3.065) (MA,3.304) (SES,3.377) (Naive,3.795)
+};
+\end{axis}
+\end{tikzpicture}
+\caption{5-seed mean MAE comparison across all evaluated models and Smart Auto selection (20 total time-series).}
+\label{fig:mae_chart}
+\end{figure}
+
+\begin{table}[htbp]
+\caption{5-Seed Per-Regime Winners and Exogenous Ablation (MAE)}
+\begin{center}
+\begin{tabular}{llcc}
+\toprule
+\textbf{Regime} & \textbf{Auto Winners (5 Seeds)} & \textbf{No Exog.} & \textbf{With Exog.} \\
+\midrule
+Fast-Seasonal & Hybrid(3), GBRT(1), Ridge(1) & 1.835 & \textbf{1.460 (-20.4\%)} \\
+Growing-Trend & Ridge(4), Hybrid(1) & \textbf{1.381} & 1.473 (+6.7\%) \\
+Promo-Driven & GBRT(2), Ridge(2), Hybrid(1) & 3.297 & \textbf{1.813 (-45.0\%)} \\
+Intermittent-Slow & HW(3), Baseline(1), GBRT(1) & 1.386 & \textbf{1.348 (-2.8\%)} \\
+\bottomrule
+\end{tabular}
+\label{tab:ablation}
+\end{center}
+\end{table}
+
+\begin{table}[htbp]
+\caption{5-Seed 60-Day Inventory Simulation: Static ROP vs.\ ForecastFlow ML}
+\begin{center}
+\begin{tabular}{llccc}
+\toprule
+\textbf{Regime} & \textbf{Policy} & \textbf{Unmet (u)} & \textbf{Fill (\%)} & \textbf{Stock (u)} \\
+\midrule
+Fast-Seasonal & Static ROP & 0.0 & 100.0 & 103.2 \\
+Fast-Seasonal & \textbf{ForecastFlow ML} & 11.4 & 99.2 & \textbf{82.5} \\
+Growing-Trend & Static ROP & 231.5 & 86.7 & 47.0 \\
+Growing-Trend & \textbf{ForecastFlow ML} & \textbf{46.6} & \textbf{97.3} & 91.4 \\
+Promo-Driven & Static ROP & 4.3 & 99.5 & 66.3 \\
+Promo-Driven & \textbf{ForecastFlow ML} & 13.3 & 98.6 & \textbf{55.0} \\
+Intermittent-Slow & Static ROP & 10.4 & 87.2 & 7.8 \\
+Intermittent-Slow & \textbf{ForecastFlow ML} & \textbf{6.0} & \textbf{91.3} & 15.5 \\
+\midrule
+\textbf{Total / Avg} & Static ROP & 246.2 & 93.4 & -- \\
+\textbf{Total / Avg} & \textbf{ForecastFlow ML} & \textbf{77.3 (-68.6\%)} & \textbf{96.6} & -- \\
+\bottomrule
+\end{tabular}
+\label{tab:inv_sim}
+\end{center}
+\end{table}
+
+\subsection{Discussion of Empirical Findings}
+Table~\ref{tab:mean_benchmark} and Fig.~\ref{fig:mae_chart} show that \textbf{Smart Auto} achieved the lowest 5-seed mean MAE (\textbf{1.523 $\pm$ 0.303}) and RMSE (\textbf{1.959 $\pm$ 0.387}), reducing MAE by \textbf{59.9\%} vs.\ Naive Baseline and \textbf{54.9\%} vs.\ SES. Crucially, Table~\ref{tab:ablation} demonstrates that \textit{four distinct model families} (Hybrid, Ridge, GBRT, and Holt-Winters) won across different regimes and seeds, validating per-SKU automated selection. On the live 28--35 day MongoDB catalog, Smart Auto similarly selected GBRT on \texttt{PROD-LAYS-MAGIC} and \texttt{PROD-THUMSUP-300} (\texttt{MAE} $0.411$), Holt-Winters on \texttt{PROD-OREO-120} (\texttt{MAE} $0.543$), Ridge on \texttt{PROD-STING-250} (\texttt{MAE} $1.831$), and Baseline on sparser SKUs (\texttt{MAE} $0.429\text{--}2.571$).
+
+Exogenous signals reduced Smart Auto MAE by \textbf{45.0\%} on Promo-Driven items and \textbf{20.4\%} on Fast-Seasonal items. On Growing-Trend SKUs without exogenous inputs, Ridge's internal normalized time index already captured the linear trend cleanly, whereas adding noisy exogenous multipliers caused a minor $+6.7\%$ shift—highlighting why store owners should calibrate external factors primarily for genuine seasonal/promotional shifts. Finally, in the 5-seed inventory simulation (Table~\ref{tab:inv_sim}), ForecastFlow reduced total unmet demand by \textbf{68.6\%} ($246.2 \rightarrow 77.3$ units), raised average fill rate from \textbf{93.4\%} to \textbf{96.6\%} (+10.6 percentage points on Growing-Trend), and lowered average on-hand stock by \textbf{20.1\%} on Fast-Seasonal and \textbf{17.0\%} on Promo-Driven SKUs.
+
+\section{Limitations and Future Work}
+Items with fewer than 4 historical observations rely on a conservative reorder-point heuristic. Future work includes rolling-origin cross-validation across multi-year public retail benchmarks (via the built-in \texttt{--csv-path} evaluator) and distributed task queues for multi-worker deployments.
+
+\section{Conclusion}
+ForecastFlow demonstrates an end-to-end, leakage-free ML forecasting and closed-loop inventory replenishment platform tailored for small retail enterprises. By automating preprocessing, exogenous signal fusion, Smart Auto selection across statistical, linear, and GBRT models, uncertainty-aware restock math, and periodic scheduling, the system delivers accurate, actionable procurement decisions without requiring ML expertise from shopkeepers.
+
+\begin{thebibliography}{00}
+\bibitem{hyndman2021} R. J. Hyndman and G. Athanasopoulos, \textit{Forecasting: Principles and Practice}, 3rd ed. OTexts, 2021.
+\bibitem{winters1960} P. R. Winters, ``Forecasting sales by exponentially weighted moving averages,'' \textit{Manage. Sci.}, vol. 6, no. 3, pp. 324--342, 1960.
+\bibitem{croston1972} J. D. Croston, ``Forecasting and stock control for intermittent demands,'' \textit{J. Oper. Res. Soc.}, vol. 23, no. 3, pp. 289--303, 1972.
+\bibitem{hoerl1970} A. E. Hoerl and R. W. Kennard, ``Ridge regression: Biased estimation for nonorthogonal problems,'' \textit{Technometrics}, vol. 12, no. 1, pp. 55--67, 1970.
+\bibitem{friedman2001} J. H. Friedman, ``Greedy function approximation: A gradient boosting machine,'' \textit{Ann. Statist.}, vol. 29, no. 5, pp. 1189--1232, 2001.
+\bibitem{makridakis2020} S. Makridakis, E. Spiliotis, and V. Assimakopoulos, ``The M4 Competition: 100,000 time series and 61 forecasting methods,'' \textit{Int. J. Forecast.}, vol. 36, no. 1, pp. 54--74, 2020.
+\bibitem{makridakis2022} S. Makridakis, E. Spiliotis, and V. Assimakopoulos, ``M5 accuracy competition: Results, findings, and conclusions,'' \textit{Int. J. Forecast.}, vol. 38, no. 4, pp. 1346--1364, 2022.
+\bibitem{silver2016} E. A. Silver, D. F. Pyke, and D. J. Thomas, \textit{Inventory and Production Management in Supply Chains}, 4th ed. CRC Press, 2016.
+\end{thebibliography}
+
+\end{document}

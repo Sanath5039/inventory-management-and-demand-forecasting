@@ -4,6 +4,7 @@ import pandas as pd
 from app.ml.models.base import BaseForecaster
 from app.ml.models.ridge_regression import RidgeDemandForecaster
 from app.ml.models.holt_winters import HoltWintersTrendSeasonalForecaster
+from app.ml.models.gradient_boosting import GradientBoostingDemandForecaster
 
 
 class EnsembleDemandForecaster(BaseForecaster):
@@ -32,7 +33,7 @@ class EnsembleDemandForecaster(BaseForecaster):
 
     def fit(self, y: pd.Series, X: Optional[pd.DataFrame] = None) -> "EnsembleDemandForecaster":
         for m in self.models:
-            if isinstance(m, RidgeDemandForecaster) or isinstance(m, HoltWintersTrendSeasonalForecaster):
+            if isinstance(m, (RidgeDemandForecaster, HoltWintersTrendSeasonalForecaster, GradientBoostingDemandForecaster)):
                 m.fit(y=y, X=X)
             else:
                 m.fit(y=y)
@@ -50,7 +51,7 @@ class EnsembleDemandForecaster(BaseForecaster):
             w = float(self.weights.get(m.name, 0.0))
             if w <= 0.0:
                 continue
-            if isinstance(m, (RidgeDemandForecaster, HoltWintersTrendSeasonalForecaster)):
+            if isinstance(m, (RidgeDemandForecaster, HoltWintersTrendSeasonalForecaster, GradientBoostingDemandForecaster)):
                 preds = m.predict(horizon=horizon, X_future=X_future)
             else:
                 preds = m.predict(horizon=horizon)

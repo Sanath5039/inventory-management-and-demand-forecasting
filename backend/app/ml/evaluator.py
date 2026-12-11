@@ -10,6 +10,7 @@ from app.ml.models.moving_average import MovingAverageForecaster
 from app.ml.models.exponential_smoothing import ExponentialSmoothingForecaster
 from app.ml.models.holt_winters import HoltWintersTrendSeasonalForecaster
 from app.ml.models.ridge_regression import RidgeDemandForecaster
+from app.ml.models.gradient_boosting import GradientBoostingDemandForecaster
 from app.ml.models.ensemble import EnsembleDemandForecaster
 
 
@@ -25,9 +26,9 @@ class ModelComparisonEvaluator:
             mae_val = max(float(r["mae"]), 0.05)
             # Inverse-squared error gives higher weight to top performers while retaining ensemble stability
             w = 1.0 / (mae_val ** 2)
-            # Slight diversity boost if model belongs to Ridge ML or Holt-Winters Seasonal/Trend
+            # Slight diversity boost if model belongs to Ridge ML, Gradient Boosting ML, or Holt-Winters Seasonal/Trend
             name_low = r["model_name"].lower()
-            if "ridge" in name_low or "holt-winters" in name_low:
+            if "ridge" in name_low or "holt-winters" in name_low or "gradient boosted" in name_low:
                 w *= 1.15
             raw_weights[r["model_name"]] = w
 
@@ -44,6 +45,8 @@ class ModelComparisonEvaluator:
             "average_all": "average of all models",
             "hybrid": "hybrid model",
             "ridge": "ridge regression",
+            "gradient_boosting": "gradient boosted",
+            "gbrt": "gradient boosted",
             "holt_winters": "holt-winters",
             "exponential_smoothing": "exponential smoothing",
             "moving_average": "moving average",
@@ -92,6 +95,8 @@ class ModelComparisonEvaluator:
             if include_holt_winters:
                 models.append(HoltWintersTrendSeasonalForecaster())
             models.append(RidgeDemandForecaster(alpha=1.0))
+            if include_ensembles:
+                models.append(GradientBoostingDemandForecaster())
 
         comparison_results: List[Dict[str, Any]] = []
         fitted_models: Dict[str, BaseForecaster] = {}
@@ -99,7 +104,7 @@ class ModelComparisonEvaluator:
 
         for model in models:
             try:
-                if isinstance(model, (RidgeDemandForecaster, HoltWintersTrendSeasonalForecaster)):
+                if isinstance(model, (RidgeDemandForecaster, HoltWintersTrendSeasonalForecaster, GradientBoostingDemandForecaster)):
                     model.fit(y=y_train, X=train_df)
                     preds = model.predict(horizon=len(test_df), X_future=test_df)
                 else:
@@ -110,7 +115,7 @@ class ModelComparisonEvaluator:
 
                 comparison_results.append({
                     "model_name": model.name,
-                    "model_type": "ml" if isinstance(model, RidgeDemandForecaster) else "statistical",
+                    "model_type": "ml" if isinstance(model, (RidgeDemandForecaster, GradientBoostingDemandForecaster)) else "statistical",
                     "mae": metrics["mae"],
                     "rmse": metrics["rmse"],
                     "mape": metrics["mape"],
@@ -237,7 +242,7 @@ class ModelComparisonEvaluator:
         for m in models:
             if m.name not in fitted_models:
                 continue
-            if isinstance(m, (RidgeDemandForecaster, HoltWintersTrendSeasonalForecaster)):
+            if isinstance(m, (RidgeDemandForecaster, HoltWintersTrendSeasonalForecaster, GradientBoostingDemandForecaster)):
                 m.fit(y=df["demand"], X=df)
             else:
                 m.fit(y=df["demand"])
