@@ -3,13 +3,13 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
 AutomationFrequency = Literal["monthly", "quarterly", "half_yearly", "yearly", "weekly", "daily"]
-ModelSelectionStrategy = Literal["best", "average", "hybrid"]
+ModelSelectionStrategy = Literal["auto", "best", "average", "hybrid"]
 
 
 class MLScheduleCreate(BaseModel):
     name: str = Field(..., min_length=2, max_length=120)
     frequency: AutomationFrequency = Field(default="monthly")
-    model_selection_strategy: ModelSelectionStrategy = Field(default="hybrid")
+    model_selection_strategy: ModelSelectionStrategy = Field(default="auto")
     forecast_horizon_days: int = Field(default=30, ge=7, le=90)
     planning_horizon_days: int = Field(default=14, ge=7, le=90)
     auto_update_recommendations: bool = Field(default=True)

@@ -52,7 +52,7 @@ class ForecastService:
     @staticmethod
     def _normalize_strategy(preference: Optional[str]) -> str:
         pref = (preference or "auto").lower().strip()
-        if pref in ("auto", "best", "best_of_all"):
+        if pref in ("best", "best_of_all"):
             return "best"
         return pref
 
@@ -193,9 +193,7 @@ class ForecastService:
             if cached and cached.generated_timestamp:
                 gen_time_utc = _ensure_utc(cached.generated_timestamp)
                 age_seconds = (now - gen_time_utc).total_seconds()
-                same_strategy = (cached.selection_strategy or "best") == strategy or (
-                    (request.model_preference or "auto").lower() == "auto"
-                )
+                same_strategy = (cached.selection_strategy or "auto") == strategy
                 # Also verify no newer sales or dataset/factor updates happened after forecast generation
                 latest_sale = await db.sales.find_one(
                     {"items.product_id": str(request.product_id)},
@@ -379,6 +377,7 @@ class ForecastService:
         chosen_model_name = eval_result["champion_model_name"]
         chosen_metrics = eval_result["best_metrics"]
         model_weights = eval_result.get("model_weights", {})
+        auto_decision_reason = eval_result.get("auto_decision_reason")
         split_info = eval_result.get("split_info")
         test_dates = eval_result.get("test_dates", [])
         test_actuals = eval_result.get("test_actuals", [])
@@ -431,6 +430,7 @@ class ForecastService:
                 "product_sku": p_sku,
                 "model_used": chosen_model_name,
                 "selection_strategy": strategy,
+                "auto_decision_reason": auto_decision_reason,
                 "model_weights": model_weights,
                 "forecast_period": "daily",
                 "forecast_date": now,
@@ -460,6 +460,7 @@ class ForecastService:
             product_sku=p_sku,
             model_used=chosen_model_name,
             selection_strategy=strategy,
+            auto_decision_reason=auto_decision_reason,
             model_weights=model_weights,
             forecast_horizon=request.horizon,
             forecast_date=now,
@@ -510,7 +511,8 @@ class ForecastService:
             product_name=p_name,
             product_sku=p_sku,
             model_used=doc.get("model_used", "Unknown"),
-            selection_strategy=doc.get("selection_strategy", "best"),
+            selection_strategy=doc.get("selection_strategy", "auto"),
+            auto_decision_reason=doc.get("auto_decision_reason"),
             model_weights=doc.get("model_weights", {}),
             forecast_horizon=doc.get("horizon_days", len(doc.get("predictions", []))),
             forecast_date=doc.get("forecast_date", gen_time),
@@ -537,7 +539,7 @@ class ForecastService:
         horizon: int = 7,
         force_retrain: bool = False,
         max_products: int = 50,
-        model_preference: str = "best",
+        model_preference: str = "auto",
     ) -> BatchForecastResponse:
         """Executes scheduled / batch forecasting across active products.
 

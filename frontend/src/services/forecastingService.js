@@ -22,7 +22,7 @@ export const forecastingService = {
   async generateForecast({
     productId,
     horizon = 7,
-    modelPreference = 'best',
+    modelPreference = 'auto',
     forceRetrain = false,
     save = true,
     seasonalityIndex = null,
@@ -61,7 +61,7 @@ export const forecastingService = {
    */
   async runBatchForecast({
     horizon = 7,
-    modelPreference = 'best',
+    modelPreference = 'auto',
     forceRetrain = false,
     maxProducts = 50,
   } = {}) {

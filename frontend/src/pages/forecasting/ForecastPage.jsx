@@ -24,7 +24,8 @@ const HORIZON_OPTIONS = [
 ];
 
 const MODEL_PREFERENCES = [
-  { label: 'Best of All Models (Champion)', value: 'best' },
+  { label: 'Smart Auto (Recommended — System Decides Winner)', value: 'auto' },
+  { label: 'Best of All Individual Models', value: 'best' },
   { label: 'Average of All Models (Equal Ensemble)', value: 'average' },
   { label: 'Hybrid Model (Stat + ML Weighted)', value: 'hybrid' },
   { label: 'Ridge Regression (Lag + Seasonal + Trend)', value: 'ridge' },
@@ -42,7 +43,8 @@ export function ForecastPage() {
 
   // Forecast Configurations
   const [horizon, setHorizon] = useState(7);
-  const [modelPreference, setModelPreference] = useState('best');
+  const [modelPreference, setModelPreference] = useState('auto');
+  const [showDeveloperOverride, setShowDeveloperOverride] = useState(false);
   const [forceRetrain, setForceRetrain] = useState(false);
 
   // Additional Exogenous Scenario Inputs (Seasonality, Trend, Promo, Holiday)
@@ -98,7 +100,7 @@ export function ForecastPage() {
       }
 
       const cachedMatchesStrategy =
-        res && ((res.selection_strategy || 'best') === modelPreference);
+        res && ((res.selection_strategy || 'auto') === modelPreference);
 
       if (!res || retrain || res.forecast_horizon < horizon || !cachedMatchesStrategy || hasScenarioOverride) {
         res = await forecastingService.generateForecast({
@@ -313,20 +315,22 @@ export function ForecastPage() {
         {/* Model Selection Strategy + Scenario Toggle */}
         <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-slate-700">Model Selection:</span>
-              <select
-                value={modelPreference}
-                onChange={(e) => setModelPreference(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-white py-1.5 px-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-              >
-                {MODEL_PREFERENCES.map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
+            <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-xs font-medium text-emerald-900">
+              <Cpu className="h-3.5 w-3.5 text-emerald-600" />
+              <span>
+                {modelPreference === 'auto'
+                  ? 'Smart Auto: System benchmarks all models & picks the best automatically'
+                  : `Developer Override: ${MODEL_PREFERENCES.find((m) => m.value === modelPreference)?.label || modelPreference}`}
+              </span>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setShowDeveloperOverride((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors"
+            >
+              <span>{showDeveloperOverride ? 'Hide Developer Override' : 'Advanced / Developer Override'}</span>
+            </button>
 
             <button
               type="button"
@@ -349,6 +353,35 @@ export function ForecastPage() {
             </div>
           )}
         </div>
+
+        {/* Optional Developer / Manual Model Strategy Override */}
+        {showDeveloperOverride && (
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="font-semibold text-slate-700">Manual Model Strategy Override:</span>
+              <select
+                value={modelPreference}
+                onChange={(e) => setModelPreference(e.target.value)}
+                className="rounded-lg border border-slate-200 bg-white py-1.5 px-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              >
+                {MODEL_PREFERENCES.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {modelPreference !== 'auto' && (
+              <button
+                type="button"
+                onClick={() => setModelPreference('auto')}
+                className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+              >
+                Reset to Smart Auto
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Collapsible Exogenous Seasonality & Trend Inputs */}
         {showScenarioInputs && (
@@ -512,6 +545,7 @@ export function ForecastPage() {
             modelComparison={forecast.model_comparison}
             championModel={forecast.model_used}
             selectionStrategy={forecast.selection_strategy}
+            autoDecisionReason={forecast.auto_decision_reason}
             modelWeights={forecast.model_weights}
           />
 

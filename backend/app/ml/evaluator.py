@@ -36,7 +36,7 @@ class ModelComparisonEvaluator:
 
     @staticmethod
     def _match_preference(preference: str, comparison_table: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-        pref = (preference or "best").lower().strip()
+        pref = (preference or "auto").lower().strip()
         if pref in ("auto", "best", "best_of_all"):
             return None
         alias_map = {
@@ -196,10 +196,35 @@ class ModelComparisonEvaluator:
 
         # 4. Determine Champion / Selected Model according to selection_strategy
         successful_all = [r for r in comparison_results if r["success"]]
-        # For "best" / "auto", rank base models (or all models if user didn't force an ensemble)
         best_base = sorted(successful_base, key=lambda r: (r["mae"], r["rmse"]))[0]
-        matched = cls._match_preference(selection_strategy, comparison_results)
-        selected_result = matched if matched is not None else best_base
+        best_overall = sorted(successful_all, key=lambda r: (r["mae"], r["rmse"]))[0]
+
+        norm_strategy = (selection_strategy or "best").lower().strip()
+        matched = cls._match_preference(norm_strategy, comparison_results)
+
+        if matched is not None:
+            selected_result = matched
+            decision_reason = (
+                f"Developer override '{norm_strategy}' selected '{selected_result['model_name']}' "
+                f"(MAE {selected_result['mae']:.2f}, RMSE {selected_result['rmse']:.2f})."
+            )
+        elif norm_strategy == "auto":
+            # Smart Auto: benchmark all individual models + Average Ensemble + Hybrid Model and pick the overall winner
+            selected_result = best_overall
+            decision_reason = (
+                f"System automatically evaluated {len(successful_base)} individual models"
+                f"{' plus Average Ensemble & Hybrid Model' if include_ensembles else ''} on the chronological test split "
+                f"and selected '{selected_result['model_name']}' for achieving the lowest validation error "
+                f"(MAE {selected_result['mae']:.2f}, RMSE {selected_result['rmse']:.2f})."
+            )
+        else:
+            # 'best' picks the top single individual model
+            selected_result = best_base
+            decision_reason = (
+                f"Best-of-All strategy selected top individual model '{selected_result['model_name']}' "
+                f"(MAE {selected_result['mae']:.2f}, RMSE {selected_result['rmse']:.2f})."
+            )
+
         selected_name = selected_result["model_name"]
 
         for r in comparison_results:
@@ -241,7 +266,8 @@ class ModelComparisonEvaluator:
         return {
             "champion_model_name": selected_name,
             "champion_model": selected_instance,
-            "selection_strategy": selection_strategy,
+            "selection_strategy": norm_strategy,
+            "auto_decision_reason": decision_reason,
             "model_weights": active_weights,
             "hybrid_weights": hybrid_weights,
             "best_metrics": {

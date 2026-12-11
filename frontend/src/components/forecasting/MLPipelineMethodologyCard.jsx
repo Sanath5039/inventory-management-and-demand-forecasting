@@ -243,47 +243,63 @@ export function MLPipelineMethodologyCard({ forecast }) {
 
       {/* Tab 4: Model Selection Modes */}
       {activeTab === 'selection' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className={`rounded-xl border p-4 ${forecast.selection_strategy === 'average' ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-200 bg-slate-50/40'}`}>
-            <div className="flex items-center justify-between mb-1">
-              <h4 className="text-xs font-bold text-slate-900">1. Average of All Models</h4>
-              {avgRow && (
-                <span className="font-mono text-xs font-bold text-violet-700">
-                  MAE {Number(avgRow.mae).toFixed(2)}
-                </span>
-              )}
+        <div className="space-y-4">
+          <div className={`rounded-xl border p-4 ${(forecast.selection_strategy || 'auto') === 'auto' ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-200 bg-slate-50/40'}`}>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <h4 className="text-xs font-bold text-slate-900">
+                Smart Auto Mode (Recommended Default — System Decides Automatically)
+              </h4>
+              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                {(forecast.selection_strategy || 'auto') === 'auto' ? 'Active' : 'Available'}
+              </span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Computes the equal arithmetic mean across all fitted models (Naive, Moving Average, SES, Holt-Winters, Ridge). Smooths out individual model variance.
+              The shopkeeper never has to guess an algorithm. On every forecast run, the system benchmarks all individual models, Average of All Models, and the Hybrid Model on the holdout test split and automatically picks whichever achieves the lowest prediction error (MAE / RMSE) for that specific product.
             </p>
           </div>
 
-          <div className={`rounded-xl border p-4 ${forecast.selection_strategy === 'best' ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-200 bg-slate-50/40'}`}>
-            <div className="flex items-center justify-between mb-1">
-              <h4 className="text-xs font-bold text-slate-900">2. Best of All Models</h4>
-              {bestBaseRow && (
-                <span className="font-mono text-xs font-bold text-amber-700">
-                  MAE {Number(bestBaseRow.mae).toFixed(2)}
-                </span>
-              )}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className={`rounded-xl border p-4 ${forecast.selection_strategy === 'average' ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-200 bg-slate-50/40'}`}>
+              <div className="flex items-center justify-between mb-1">
+                <h4 className="text-xs font-bold text-slate-900">1. Average of All Models</h4>
+                {avgRow && (
+                  <span className="font-mono text-xs font-bold text-violet-700">
+                    MAE {Number(avgRow.mae).toFixed(2)}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Computes the equal arithmetic mean across all fitted models (Naive, Moving Average, SES, Holt-Winters, Ridge). Smooths out individual model variance.
+              </p>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Ranks every candidate model on the chronological test split by MAE (tie-breaker RMSE) and selects the single top-performing champion, refitted on 100% of history.
-            </p>
-          </div>
 
-          <div className={`rounded-xl border p-4 ${forecast.selection_strategy === 'hybrid' ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-200 bg-slate-50/40'}`}>
-            <div className="flex items-center justify-between mb-1">
-              <h4 className="text-xs font-bold text-slate-900">3. Hybrid Model (Stat + ML)</h4>
-              {hybridRow && (
-                <span className="font-mono text-xs font-bold text-emerald-700">
-                  MAE {Number(hybridRow.mae).toFixed(2)}
-                </span>
-              )}
+            <div className={`rounded-xl border p-4 ${forecast.selection_strategy === 'best' ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-200 bg-slate-50/40'}`}>
+              <div className="flex items-center justify-between mb-1">
+                <h4 className="text-xs font-bold text-slate-900">2. Best of All Individual Models</h4>
+                {bestBaseRow && (
+                  <span className="font-mono text-xs font-bold text-amber-700">
+                    MAE {Number(bestBaseRow.mae).toFixed(2)}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Ranks every candidate individual model on the chronological test split by MAE (tie-breaker RMSE) and selects the single top-performing champion, refitted on 100% of history.
+              </p>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Blends Statistical trend/seasonality models (Holt-Winters, SES, MA) with Ridge ML (lags + exogenous factors) using inverse-MAE² weights derived from validation backtesting.
-            </p>
+
+            <div className={`rounded-xl border p-4 ${forecast.selection_strategy === 'hybrid' ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-200 bg-slate-50/40'}`}>
+              <div className="flex items-center justify-between mb-1">
+                <h4 className="text-xs font-bold text-slate-900">3. Hybrid Model (Stat + ML)</h4>
+                {hybridRow && (
+                  <span className="font-mono text-xs font-bold text-emerald-700">
+                    MAE {Number(hybridRow.mae).toFixed(2)}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Blends Statistical trend/seasonality models (Holt-Winters, SES, MA) with Ridge ML (lags + exogenous factors) using inverse-MAE² weights derived from validation backtesting.
+              </p>
+            </div>
           </div>
         </div>
       )}

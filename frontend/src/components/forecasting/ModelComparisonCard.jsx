@@ -17,7 +17,8 @@ const TYPE_LABELS = {
 export function ModelComparisonCard({
   modelComparison = [],
   championModel = '',
-  selectionStrategy = 'best',
+  selectionStrategy = 'auto',
+  autoDecisionReason = '',
   modelWeights = {},
 }) {
   if (!modelComparison || modelComparison.length === 0) {
@@ -45,8 +46,11 @@ export function ModelComparisonCard({
             Time-Aware Model Backtest & Selection Leaderboard
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Evaluated on a strict chronological holdout split. Strategy:{' '}
-            <strong className="text-slate-700 uppercase">{selectionStrategy}</strong>.
+            Evaluated on a strict chronological holdout split. Mode:{' '}
+            <strong className="text-slate-700 uppercase">
+              {selectionStrategy === 'auto' ? 'Auto (System Selected Winner)' : selectionStrategy}
+            </strong>
+            .
           </p>
         </div>
 
@@ -54,6 +58,13 @@ export function ModelComparisonCard({
           {modelComparison.length} Models / Ensembles Tested
         </span>
       </div>
+
+      {autoDecisionReason && (
+        <div className="mb-4 rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-3.5 py-2.5 text-xs text-emerald-900">
+          <strong className="font-semibold">Automated Selection Decision: </strong>
+          <span>{autoDecisionReason}</span>
+        </div>
+      )}
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">

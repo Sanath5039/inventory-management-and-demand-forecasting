@@ -35,9 +35,9 @@ class ForecastGenerateRequest(BaseModel):
     model_preference: str = Field(
         default="auto",
         description=(
-            "Model selection strategy: 'auto'/'best' (Best of all models), 'average' (Average of all models), "
-            "'hybrid' (Error-weighted Stat+ML hybrid), or specific model ('ridge', 'holt_winters', "
-            "'exponential_smoothing', 'moving_average', 'baseline')"
+            "Model selection strategy: 'auto' (System evaluates all individual models, Average & Hybrid and picks winner), "
+            "'best' (Best individual model), 'average' (Average of all models), 'hybrid' (Error-weighted Stat+ML hybrid), "
+            "or specific model ('ridge', 'holt_winters', 'exponential_smoothing', 'moving_average', 'baseline')"
         ),
     )
     force_retrain: bool = Field(default=False, description="Force re-running ML training even if recent cache exists")
@@ -56,7 +56,8 @@ class ForecastResponse(BaseModel):
     product_name: Optional[str] = None
     product_sku: Optional[str] = None
     model_used: str
-    selection_strategy: str = "best"
+    selection_strategy: str = "auto"
+    auto_decision_reason: Optional[str] = None
     model_weights: Dict[str, float] = Field(default_factory=dict)
     forecast_horizon: int
     forecast_date: datetime
@@ -79,7 +80,7 @@ class ForecastResponse(BaseModel):
 
 class BatchForecastRequest(BaseModel):
     horizon: int = Field(default=7, ge=1, le=90, description="Forecast horizon in days")
-    model_preference: str = Field(default="best", description="Selection strategy: 'best', 'average', or 'hybrid'")
+    model_preference: str = Field(default="auto", description="Selection strategy: 'auto' (recommended), 'best', 'average', or 'hybrid'")
     force_retrain: bool = Field(default=False, description="Whether to re-evaluate models if fresh forecast already exists")
     max_products: int = Field(default=50, ge=1, le=200, description="Maximum number of active products to process")
 

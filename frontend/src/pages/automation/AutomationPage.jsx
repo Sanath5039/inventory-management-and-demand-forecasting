@@ -26,8 +26,9 @@ const FREQUENCY_OPTIONS = [
 ];
 
 const STRATEGY_OPTIONS = [
+  { value: 'auto', label: 'Smart Auto (Recommended — System Picks Lowest Error Winner)' },
   { value: 'hybrid', label: 'Hybrid Model (Stat + ML Weighted)' },
-  { value: 'best', label: 'Best of All Models (Champion)' },
+  { value: 'best', label: 'Best of All Individual Models' },
   { value: 'average', label: 'Average of All Models (Ensemble)' },
 ];
 
@@ -52,7 +53,8 @@ export function AutomationPage() {
   // New Schedule Form
   const [schedName, setSchedName] = useState('');
   const [schedFreq, setSchedFreq] = useState('monthly');
-  const [schedStrategy, setSchedStrategy] = useState('hybrid');
+  const [schedStrategy, setSchedStrategy] = useState('auto');
+  const [showAdvancedStrategy, setShowAdvancedStrategy] = useState(false);
   const [schedHorizon, setSchedHorizon] = useState(30);
   const [schedPlanningHorizon, setSchedPlanningHorizon] = useState(14);
   const [schedAutoRecs, setSchedAutoRecs] = useState(true);
@@ -367,7 +369,7 @@ export function AutomationPage() {
               <Plus className="h-4 w-4 text-indigo-600" />
               Create Automated ML Pipeline Schedule
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
               <div className="lg:col-span-2">
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">Schedule Name</label>
                 <input
@@ -391,18 +393,6 @@ export function AutomationPage() {
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Model Selection</label>
-                <select
-                  value={schedStrategy}
-                  onChange={(e) => setSchedStrategy(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs bg-white"
-                >
-                  {STRATEGY_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-              </div>
               <button
                 type="submit"
                 disabled={isSubmitting}
@@ -411,6 +401,46 @@ export function AutomationPage() {
                 Add Schedule
               </button>
             </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-[11px] font-medium text-emerald-900">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                <span>
+                  {schedStrategy === 'auto'
+                    ? 'Model Selection: Smart Auto (System benchmarks all models + Average + Hybrid and selects the winner automatically)'
+                    : `Developer Override: ${STRATEGY_OPTIONS.find((o) => o.value === schedStrategy)?.label || schedStrategy}`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAdvancedStrategy((prev) => !prev)}
+                className="text-[11px] font-semibold text-slate-500 hover:text-slate-800"
+              >
+                {showAdvancedStrategy ? 'Hide Advanced Override' : 'Advanced / Developer Override'}
+              </button>
+            </div>
+            {showAdvancedStrategy && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 flex flex-wrap items-center gap-3 text-xs">
+                <span className="font-semibold text-slate-700">Manual Model Strategy:</span>
+                <select
+                  value={schedStrategy}
+                  onChange={(e) => setSchedStrategy(e.target.value)}
+                  className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs bg-white font-medium"
+                >
+                  {STRATEGY_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+                {schedStrategy !== 'auto' && (
+                  <button
+                    type="button"
+                    onClick={() => setSchedStrategy('auto')}
+                    className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                  >
+                    Reset to Smart Auto
+                  </button>
+                )}
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
               <label className="flex items-center gap-2">
                 <span>Forecast Horizon (days):</span>
@@ -474,7 +504,15 @@ export function AutomationPage() {
                           {s.frequency.replace('_', '-')}
                         </span>
                       </td>
-                      <td className="py-3 px-4 uppercase font-mono text-slate-700">{s.model_selection_strategy}</td>
+                      <td className="py-3 px-4 font-mono text-slate-700">
+                        {s.model_selection_strategy === 'auto' ? (
+                          <span className="rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                            AUTO (System Decides)
+                          </span>
+                        ) : (
+                          <span className="uppercase">{s.model_selection_strategy}</span>
+                        )}
+                      </td>
                       <td className="py-3 px-4 text-slate-600">
                         {s.next_run_at ? new Date(s.next_run_at).toLocaleDateString() : 'Paused'}
                       </td>

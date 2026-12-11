@@ -69,7 +69,7 @@ class MLAutomationSchedulerService:
             frequency=freq,
             frequency_label=meta["label"],
             interval_days=meta["days"],
-            model_selection_strategy=doc.get("model_selection_strategy", "hybrid"),
+            model_selection_strategy=doc.get("model_selection_strategy", "auto"),
             forecast_horizon_days=int(doc.get("forecast_horizon_days", 30)),
             planning_horizon_days=int(doc.get("planning_horizon_days", 14)),
             auto_update_recommendations=bool(doc.get("auto_update_recommendations", True)),
@@ -95,7 +95,7 @@ class MLAutomationSchedulerService:
                 {
                     "name": "Monthly Demand Retrain & Restock Cycle",
                     "frequency": "monthly",
-                    "model_selection_strategy": "hybrid",
+                    "model_selection_strategy": "auto",
                     "forecast_horizon_days": 30,
                     "planning_horizon_days": 14,
                     "auto_update_recommendations": True,
@@ -106,7 +106,7 @@ class MLAutomationSchedulerService:
                 {
                     "name": "Quarterly Seasonal & Trend Recalibration",
                     "frequency": "quarterly",
-                    "model_selection_strategy": "best",
+                    "model_selection_strategy": "auto",
                     "forecast_horizon_days": 60,
                     "planning_horizon_days": 30,
                     "auto_update_recommendations": True,
@@ -117,7 +117,7 @@ class MLAutomationSchedulerService:
                 {
                     "name": "Half-Yearly Ensemble Benchmark Audit",
                     "frequency": "half_yearly",
-                    "model_selection_strategy": "average",
+                    "model_selection_strategy": "auto",
                     "forecast_horizon_days": 90,
                     "planning_horizon_days": 30,
                     "auto_update_recommendations": True,
@@ -128,7 +128,7 @@ class MLAutomationSchedulerService:
                 {
                     "name": "Yearly Macro Demand & Safety Buffer Review",
                     "frequency": "yearly",
-                    "model_selection_strategy": "hybrid",
+                    "model_selection_strategy": "auto",
                     "forecast_horizon_days": 90,
                     "planning_horizon_days": 60,
                     "auto_update_recommendations": True,
@@ -239,7 +239,7 @@ class MLAutomationSchedulerService:
         started = time.perf_counter()
         now = datetime.now(timezone.utc)
         freq = schedule.get("frequency", "monthly")
-        strategy = schedule.get("model_selection_strategy", "hybrid")
+        strategy = schedule.get("model_selection_strategy", "auto")
         horizon = int(schedule.get("forecast_horizon_days", 30))
         planning_horizon = int(schedule.get("planning_horizon_days", 14))
         force_retrain = bool(schedule.get("force_retrain", True))
@@ -364,7 +364,7 @@ class MLAutomationSchedulerService:
                 schedule_id=d.get("schedule_id"),
                 schedule_name=d.get("schedule_name", "Automated ML Pipeline"),
                 frequency=d.get("frequency", "monthly"),
-                model_selection_strategy=d.get("model_selection_strategy", "hybrid"),
+                model_selection_strategy=d.get("model_selection_strategy", "auto"),
                 trigger_type=d.get("trigger_type", "scheduled"),
                 status=d.get("status", "success"),
                 products_processed=int(d.get("products_processed", 0)),

@@ -109,8 +109,8 @@ def test_holt_winters_and_three_selection_strategies():
     compat = model_evaluator.evaluate_and_compare(feats, horizon=7)
     assert len(compat["comparison_table"]) == 4
 
-    # Test Best, Average, and Hybrid selection strategies
-    for strat in ("best", "average", "hybrid"):
+    # Test Auto (Smart System Decides), Best, Average, and Hybrid selection strategies
+    for strat in ("auto", "best", "average", "hybrid"):
         res = model_evaluator.evaluate_and_compare(
             feats,
             horizon=7,
@@ -120,10 +120,14 @@ def test_holt_winters_and_three_selection_strategies():
         )
         assert res["selection_strategy"] == strat
         assert len(res["comparison_table"]) == 7  # 5 base models + Average + Hybrid
+        assert res.get("auto_decision_reason")
         selected = [c for c in res["comparison_table"] if c["is_selected"]]
         assert len(selected) == 1
 
-        if strat == "average":
+        if strat == "auto":
+            min_mae = min(c["mae"] for c in res["comparison_table"] if c["success"])
+            assert selected[0]["mae"] == min_mae
+        elif strat == "average":
             assert "Average of All Models" in res["champion_model_name"]
             assert len(res["model_weights"]) == 5
         elif strat == "hybrid":
